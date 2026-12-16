@@ -7,7 +7,11 @@ import '../providers/settings_provider.dart';
 import '../providers/words_provider.dart';
 import '../theme/app_theme.dart';
 import '../widgets/big_button.dart';
+import '../widgets/pill_selector.dart';
+import '../widgets/round_icon_button.dart';
+import '../widgets/team_dot.dart';
 import 'game_flow_screen.dart';
+import 'info_screen.dart';
 
 /// Configurazione della partita: nomi squadre, fine partita, audio.
 class HomeScreen extends ConsumerWidget {
@@ -74,70 +78,30 @@ class _SettingsFormState extends ConsumerState<_SettingsForm> {
     }
   }
 
+  void _update(GameSettings settings) => setState(() => _settings = settings);
+
   @override
   Widget build(BuildContext context) {
     return Column(
       children: [
         Expanded(
-          child: ListView(
-            padding: const EdgeInsets.all(AppSizes.padding),
-            children: [
-              const SizedBox(height: AppSizes.gap),
-              const Center(child: Text('BLABBER', style: AppTextStyles.title)),
-              const SizedBox(height: AppSizes.padding * 1.5),
-              const Text('SQUADRE', style: AppTextStyles.label),
-              const SizedBox(height: 8),
-              _TeamNameField(
-                controller: _teamA,
-                hint: GameSettings.defaultTeamAName,
-                color: AppColors.teamA,
+          // Contenuto centrato nello spazio libero; scorre solo se non entra
+          // (schermi bassi o tastiera aperta).
+          child: LayoutBuilder(
+            builder: (context, constraints) => SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(
+                AppSizes.padding,
+                AppSizes.padding,
+                AppSizes.padding,
+                0,
               ),
-              const SizedBox(height: 12),
-              _TeamNameField(
-                controller: _teamB,
-                hint: GameSettings.defaultTeamBName,
-                color: AppColors.teamB,
-              ),
-              const SizedBox(height: AppSizes.padding),
-              const Text('FINE PARTITA', style: AppTextStyles.label),
-              const SizedBox(height: 8),
-              SegmentedButton<EndMode>(
-                showSelectedIcon: false,
-                segments: const [
-                  ButtonSegment(value: EndMode.manual, label: Text('Manuale')),
-                  ButtonSegment(
-                    value: EndMode.targetScore,
-                    label: Text('Punti'),
-                  ),
-                  ButtonSegment(
-                    value: EndMode.targetTurns,
-                    label: Text('Turni'),
-                  ),
-                ],
-                selected: {_settings.endMode},
-                onSelectionChanged: (selection) => setState(
-                  () =>
-                      _settings = _settings.copyWith(endMode: selection.first),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  minHeight: constraints.maxHeight - AppSizes.padding,
                 ),
+                child: IntrinsicHeight(child: _form()),
               ),
-              const SizedBox(height: 12),
-              _EndModeDetails(
-                settings: _settings,
-                onChanged: (s) => setState(() => _settings = s),
-              ),
-              const SizedBox(height: AppSizes.gap),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text(
-                  'Effetti sonori',
-                  style: TextStyle(fontSize: 20),
-                ),
-                value: _settings.soundEnabled,
-                onChanged: (value) => setState(
-                  () => _settings = _settings.copyWith(soundEnabled: value),
-                ),
-              ),
-            ],
+            ),
           ),
         ),
         Padding(
@@ -145,36 +109,235 @@ class _SettingsFormState extends ConsumerState<_SettingsForm> {
           child: BigButton(
             key: const Key('startButton'),
             label: 'INIZIA',
+            icon: Icons.play_arrow_rounded,
             onPressed: _starting ? null : _start,
           ),
         ),
       ],
     );
   }
+
+  Widget _form() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Align(
+          alignment: Alignment.centerRight,
+          child: RoundIconButton(
+            key: const Key('infoButton'),
+            icon: Icons.info_outline_rounded,
+            semanticLabel: 'Regolamento e informazioni',
+            color: AppColors.surface,
+            onPressed: () => Navigator.of(
+              context,
+            ).push(MaterialPageRoute<void>(builder: (_) => const InfoScreen())),
+          ),
+        ),
+        // Distanza fissa: i pallini del logo sporgono sopra il fumetto.
+        const SizedBox(height: AppSizes.gap),
+        const Spacer(),
+        const Center(child: _Logo()),
+        const Spacer(),
+        // Respiro tra intestazione e contenuto.
+        const SizedBox(height: AppSizes.padding + 16),
+        Text('SQUADRE', style: AppTextStyles.label),
+        const SizedBox(height: 8),
+        _TeamNameField(
+          key: const Key('teamAField'),
+          controller: _teamA,
+          hint: GameSettings.defaultTeamAName,
+          badge: 'A',
+          colors: AppColors.teamAColors,
+        ),
+        const SizedBox(height: 12),
+        _TeamNameField(
+          key: const Key('teamBField'),
+          controller: _teamB,
+          hint: GameSettings.defaultTeamBName,
+          badge: 'B',
+          colors: AppColors.teamBColors,
+        ),
+        const SizedBox(height: AppSizes.padding),
+        Text('FINE PARTITA', style: AppTextStyles.label),
+        const SizedBox(height: 8),
+        Container(
+          padding: const EdgeInsets.all(AppSizes.gap),
+          decoration: AppDecorations.panel(radius: 20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              PillSelector<EndMode>(
+                keyPrefix: 'endMode',
+                options: const [
+                  (EndMode.manual, 'Manuale'),
+                  (EndMode.targetScore, 'Punti'),
+                  (EndMode.targetTurns, 'Turni'),
+                ],
+                selected: _settings.endMode,
+                onChanged: (mode) => _update(_settings.copyWith(endMode: mode)),
+              ),
+              const SizedBox(height: AppSizes.gap),
+              AnimatedSize(
+                duration: AppMotion.medium,
+                curve: AppMotion.ease,
+                alignment: Alignment.topCenter,
+                child: _EndModeDetails(settings: _settings, onChanged: _update),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSizes.gap),
+        _SoundToggle(
+          value: _settings.soundEnabled,
+          onChanged: (value) =>
+              _update(_settings.copyWith(soundEnabled: value)),
+        ),
+        const Spacer(),
+      ],
+    );
+  }
 }
 
+/// Logo: "BLABBER" in un fumetto giallo, come l'icona dell'app.
+class _Logo extends StatelessWidget {
+  const _Logo();
+
+  @override
+  Widget build(BuildContext context) {
+    return Transform.rotate(
+      angle: -0.035,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Container(
+            padding: const EdgeInsets.fromLTRB(24, 6, 24, 10),
+            decoration: AppDecorations.panel(
+              color: AppColors.accent,
+              borderWidth: AppSizes.border,
+              radius: 28,
+            ),
+            child: Text(
+              'BLABBER',
+              style: AppTextStyles.title.copyWith(fontSize: 42),
+            ),
+          ),
+          // Punta del fumetto.
+          Positioned(
+            left: 36,
+            bottom: -14,
+            child: CustomPaint(
+              size: const Size(26, 18),
+              painter: _BubbleTailPainter(),
+            ),
+          ),
+          Positioned(
+            right: -8,
+            top: -8,
+            child: Row(
+              children: [
+                TeamDot(color: AppColors.teamAColors.base, size: 18),
+                const SizedBox(width: 4),
+                TeamDot(color: AppColors.teamBColors.base, size: 18),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Triangolo giallo bordato d'inchiostro sotto il fumetto del logo.
+class _BubbleTailPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final path = Path()
+      ..moveTo(0, 0)
+      ..lineTo(size.width * 0.15, size.height)
+      ..lineTo(size.width, 0);
+    canvas
+      ..drawPath(path, Paint()..color = AppColors.accent)
+      ..drawPath(
+        path,
+        Paint()
+          ..color = AppColors.ink
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = AppSizes.border
+          ..strokeJoin = StrokeJoin.round,
+      );
+    // Copre il bordo del fumetto dove si attacca la punta.
+    canvas.drawRect(
+      Rect.fromLTWH(
+        AppSizes.border / 2,
+        -AppSizes.border - 1,
+        size.width - AppSizes.border * 1.5,
+        AppSizes.border + 1.5,
+      ),
+      Paint()..color = AppColors.accent,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+/// "Tessera" della squadra: fondo tenue, badge con la lettera, nome.
 class _TeamNameField extends StatelessWidget {
   const _TeamNameField({
+    super.key,
     required this.controller,
     required this.hint,
-    required this.color,
+    required this.badge,
+    required this.colors,
   });
 
   final TextEditingController controller;
   final String hint;
-  final Color color;
+  final String badge;
+  final TeamColors colors;
 
   @override
   Widget build(BuildContext context) {
-    return TextField(
-      controller: controller,
-      maxLength: 20,
-      textCapitalization: TextCapitalization.words,
-      style: TextStyle(fontSize: 22, color: color, fontWeight: FontWeight.w700),
-      decoration: InputDecoration(
-        hintText: hint,
-        counterText: '',
-        prefixIcon: Icon(Icons.groups_rounded, color: color),
+    return Container(
+      height: 56,
+      padding: const EdgeInsets.only(left: 12, right: 16),
+      decoration: AppDecorations.panel(color: colors.soft, radius: 20),
+      child: Row(
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: colors.base,
+              shape: BoxShape.circle,
+              border: Border.all(color: AppColors.ink, width: 2),
+            ),
+            child: Text(badge, style: AppTextStyles.rowTitle),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: TextField(
+              controller: controller,
+              maxLength: 20,
+              textCapitalization: TextCapitalization.words,
+              style: AppTextStyles.field.copyWith(color: colors.strong),
+              decoration: InputDecoration(
+                hintText: hint,
+                hintStyle: AppTextStyles.field.copyWith(
+                  color: colors.strong.withValues(alpha: 0.4),
+                ),
+                counterText: '',
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                filled: false,
+                isDense: true,
+              ),
+            ),
+          ),
+          Icon(Icons.edit_rounded, size: 20, color: colors.strong),
+        ],
       ),
     );
   }
@@ -189,9 +352,25 @@ class _EndModeDetails extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return switch (settings.endMode) {
-      EndMode.manual => const Text(
-        'Terminate quando volete, a fine giro (stesso numero di turni).',
-        style: AppTextStyles.body,
+      EndMode.manual => Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Padding(
+            padding: EdgeInsets.only(top: 2),
+            child: Icon(
+              Icons.info_outline_rounded,
+              size: 20,
+              color: AppColors.muted,
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              'Terminate quando volete, a fine giro (stesso numero di turni).',
+              style: AppTextStyles.caption,
+            ),
+          ),
+        ],
       ),
       EndMode.targetScore => _Stepper(
         label: 'Punti per vincere',
@@ -233,30 +412,68 @@ class _Stepper extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Expanded(child: Text(label, style: AppTextStyles.body)),
-        IconButton.filledTonal(
-          iconSize: 32,
+        Expanded(
+          child: Text(
+            label,
+            style: AppTextStyles.rowTitle.copyWith(fontSize: 18),
+          ),
+        ),
+        RoundIconButton(
+          key: const Key('stepperMinus'),
+          icon: Icons.remove_rounded,
+          semanticLabel: 'Diminuisci',
           onPressed: value > min
               ? () => onChanged((value - step).clamp(min, max))
               : null,
-          icon: const Icon(Icons.remove_rounded),
         ),
         SizedBox(
-          width: 72,
+          width: 64,
           child: Text(
             '$value',
+            key: const Key('stepperValue'),
             textAlign: TextAlign.center,
             style: AppTextStyles.heading,
           ),
         ),
-        IconButton.filledTonal(
-          iconSize: 32,
+        RoundIconButton(
+          key: const Key('stepperPlus'),
+          icon: Icons.add_rounded,
+          semanticLabel: 'Aumenta',
           onPressed: value < max
               ? () => onChanged((value + step).clamp(min, max))
               : null,
-          icon: const Icon(Icons.add_rounded),
         ),
       ],
+    );
+  }
+}
+
+/// Riga compatta per gli effetti sonori.
+class _SoundToggle extends StatelessWidget {
+  const _SoundToggle({required this.value, required this.onChanged});
+
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return MergeSemantics(
+      child: Row(
+        children: [
+          Icon(
+            value ? Icons.volume_up_rounded : Icons.volume_off_rounded,
+            color: AppColors.ink,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              'Effetti sonori',
+              style: AppTextStyles.rowTitle.copyWith(fontSize: 18),
+            ),
+          ),
+          Switch(value: value, onChanged: onChanged),
+        ],
+      ),
     );
   }
 }

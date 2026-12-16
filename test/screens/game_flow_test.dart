@@ -2,6 +2,7 @@ import 'package:blabber/main.dart';
 import 'package:blabber/models/game_state.dart';
 import 'package:blabber/providers/game_controller.dart';
 import 'package:blabber/providers/sound_service.dart';
+import 'package:blabber/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -32,6 +33,16 @@ void main() {
 
   GameState game() => container.read(gameControllerProvider);
 
+  Finder turnPoints(int points) => find.descendant(
+    of: find.byKey(const Key('turnPoints')),
+    matching: find.text('$points'),
+  );
+
+  Text timerWidget(WidgetTester tester) =>
+      tester.widget<Text>(find.byKey(const Key('timerValue')));
+
+  String? timerText(WidgetTester tester) => timerWidget(tester).data;
+
   Future<void> startTurn(WidgetTester tester) async {
     await tester.runAsync(() async {
       await tester.tap(find.byKey(const Key('startButton')));
@@ -53,16 +64,27 @@ void main() {
     expect(find.text(firstWord.toUpperCase()), findsOneWidget);
     expect(find.text('60'), findsOneWidget);
 
+    // OK!: badge "+1" vicino ai punti, che poi sparisce.
     await tester.tap(find.byKey(const Key('okButton')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.text('+1'), findsOneWidget);
     await tester.pumpAndSettle();
-    expect(find.text('PUNTI 1'), findsOneWidget);
+    expect(find.text('+1'), findsNothing);
+    expect(turnPoints(1), findsOneWidget);
     expect(game().turn.card!.word, isNot(firstWord));
+    expect(find.byKey(const Key('word')), findsOneWidget);
 
+    // ERRORE: badge "−5s" vicino al timer, che poi sparisce.
     final before = game().turn.remainingSeconds;
     await tester.tap(find.byKey(const Key('errorButton')));
     await tester.pump();
-    expect(find.text('PUNTI 1'), findsOneWidget);
-    expect(find.text('${before - 5}'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.text('−5s'), findsOneWidget);
+    expect(timerText(tester), '${before - 5}');
+    await tester.pumpAndSettle();
+    expect(find.text('−5s'), findsNothing);
+    expect(turnPoints(1), findsOneWidget);
 
     // Fine turno.
     await tester.pump(const Duration(seconds: 60));
@@ -87,6 +109,42 @@ void main() {
     expect(game().canEndManually, isTrue);
     expect(centerY('nextButton'), lessThan(screenHeight / 2));
     expect(centerY('endGameButton'), lessThan(screenHeight / 2));
+  });
+
+  testWidgets('ultimi 10 secondi: timer rosso', (tester) async {
+    await pumpApp(tester);
+    await startTurn(tester);
+
+    Color? timerColor() {
+      final style = tester.widget<AnimatedDefaultTextStyle>(
+        find
+            .ancestor(
+              of: find.byKey(const Key('timerValue')),
+              matching: find.byType(AnimatedDefaultTextStyle),
+            )
+            .first,
+      );
+      return style.style.color;
+    }
+
+    Future<void> runUntil(int seconds) async {
+      while (game().turn.remainingSeconds > seconds) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      await tester.pump();
+    }
+
+    expect(timerColor(), AppColors.ink);
+    await runUntil(11);
+    expect(timerText(tester), '11');
+    expect(timerColor(), AppColors.ink);
+
+    await runUntil(10);
+    expect(timerText(tester), '10');
+    expect(timerColor(), AppColors.errorText);
+
+    container.read(gameControllerProvider.notifier).abandonGame();
+    await tester.pumpAndSettle();
   });
 
   testWidgets('Indietro durante il turno: conferma e timer in pausa', (

@@ -6,7 +6,9 @@ import '../models/game_state.dart';
 import '../providers/game_controller.dart';
 import '../theme/app_theme.dart';
 import '../widgets/big_button.dart';
+import '../widgets/info_pill.dart';
 import '../widgets/scoreboard.dart';
+import '../widgets/team_dot.dart';
 import '../widgets/turn_words_sheet.dart';
 
 /// Riepilogo a fine turno: punti del turno e punteggi totali.
@@ -44,17 +46,24 @@ class TurnSummaryScreen extends ConsumerWidget {
     GameController controller,
   ) {
     final team = game.activeTeam;
+    final colors = AppColors.teamColors(team.id);
     final points = game.turn.points;
     return Column(
       children: [
-        const SizedBox(height: AppSizes.gap),
-        const Text('TEMPO SCADUTO!', style: AppTextStyles.label),
-        const SizedBox(height: AppSizes.gap),
+        const InfoPill(
+          icon: Icons.timer_off_rounded,
+          label: 'TEMPO SCADUTO!',
+          color: AppColors.error,
+        ),
+        const SizedBox(height: AppSizes.padding),
         // Pulsanti in alto: lontani da OK!/ERRORE, così un tocco
         // arrivato allo scadere del tempo non fa partire il turno dopo.
         BigButton(
           key: const Key('nextButton'),
           label: game.isDecided ? 'RISULTATI' : 'AVANTI',
+          icon: game.isDecided
+              ? Icons.emoji_events_rounded
+              : Icons.arrow_forward_rounded,
           onPressed: controller.nextTurn,
         ),
         if (game.canEndManually) ...[
@@ -62,57 +71,74 @@ class TurnSummaryScreen extends ConsumerWidget {
           BigButton(
             key: const Key('endGameButton'),
             label: 'TERMINA PARTITA',
+            icon: Icons.flag_rounded,
             outlined: true,
-            color: AppColors.muted,
+            color: AppColors.ink,
             height: 64,
             onPressed: controller.endGame,
           ),
         ],
         const Spacer(),
-        Text(
-          team.name,
-          textAlign: TextAlign.center,
-          style: AppTextStyles.heading.copyWith(color: AppColors.team(team.id)),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          '+$points',
-          key: const Key('turnPointsSummary'),
-          style: AppTextStyles.wordLimit,
-        ),
-        Text(
-          points == 1 ? 'punto in questo turno' : 'punti in questo turno',
-          style: AppTextStyles.body,
-        ),
-        if (game.turn.words.isNotEmpty) ...[
-          const SizedBox(height: AppSizes.gap),
-          OutlinedButton.icon(
-            key: const Key('wordsButton'),
-            onPressed: () => showTurnWordsSheet(context),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: AppColors.onBackground,
-              side: const BorderSide(color: AppColors.muted, width: 2),
-              minimumSize: const Size(0, 52),
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-            ),
-            icon: const Icon(Icons.list_alt_rounded),
-            label: Text(
-              'PAROLE (${game.turn.words.length})',
-              style: const TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 1,
+        const SizedBox(height: AppSizes.padding),
+        // Risultato del turno su una carta nel colore della squadra.
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+          decoration: AppDecorations.panel(color: colors.soft),
+          child: Column(
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  TeamDot(color: colors.base, size: 16),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      team.name,
+                      textAlign: TextAlign.center,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyles.heading.copyWith(
+                        color: colors.strong,
+                        fontSize: 26,
+                      ),
+                    ),
+                  ),
+                ],
               ),
-            ),
+              Text(
+                '+$points',
+                key: const Key('turnPointsSummary'),
+                style: AppTextStyles.wordLimit,
+              ),
+              Text(
+                points == 1 ? 'punto in questo turno' : 'punti in questo turno',
+                style: AppTextStyles.caption.copyWith(fontSize: 18),
+              ),
+              if (game.turn.words.isNotEmpty) ...[
+                const SizedBox(height: AppSizes.gap),
+                SizedBox(
+                  width: 240,
+                  child: BigButton(
+                    key: const Key('wordsButton'),
+                    label: 'PAROLE (${game.turn.words.length})',
+                    icon: Icons.list_alt_rounded,
+                    color: AppColors.surface,
+                    height: 56,
+                    onPressed: () => showTurnWordsSheet(context),
+                  ),
+                ),
+              ],
+            ],
           ),
-        ],
-        const Spacer(),
-        Scoreboard(teamA: game.teamA, teamB: game.teamB),
+        ),
+        const SizedBox(height: AppSizes.padding),
+        Scoreboard(teamA: game.teamA, teamB: game.teamB, highlight: team.id),
         const SizedBox(height: AppSizes.gap),
         Text(
           _progressText(game),
           textAlign: TextAlign.center,
-          style: AppTextStyles.body,
+          style: AppTextStyles.caption.copyWith(fontSize: 18),
         ),
         const Spacer(),
       ],

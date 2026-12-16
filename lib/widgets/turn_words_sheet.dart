@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/played_word.dart';
 import '../providers/game_controller.dart';
 import '../theme/app_theme.dart';
+import 'big_button.dart';
 
 /// Apre il pannello con le parole del turno appena giocato.
 Future<void> showTurnWordsSheet(BuildContext context) {
@@ -12,12 +13,6 @@ Future<void> showTurnWordsSheet(BuildContext context) {
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    backgroundColor: AppColors.surface,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(
-        top: Radius.circular(AppSizes.radius),
-      ),
-    ),
     builder: (_) => const TurnWordsSheet(),
   );
 }
@@ -46,7 +41,7 @@ class TurnWordsSheet extends ConsumerWidget {
             width: 48,
             height: 5,
             decoration: BoxDecoration(
-              color: AppColors.muted,
+              color: AppColors.ink,
               borderRadius: BorderRadius.circular(3),
             ),
           ),
@@ -59,31 +54,40 @@ class TurnWordsSheet extends ConsumerWidget {
             ),
             child: Row(
               children: [
-                const Expanded(
+                Expanded(
                   child: Text('PAROLE DEL TURNO', style: AppTextStyles.label),
                 ),
-                Text(
-                  '${game.turn.points} ${game.turn.points == 1 ? 'punto' : 'punti'}',
-                  key: const Key('sheetPoints'),
-                  style: AppTextStyles.label.copyWith(
-                    color: AppColors.accent,
-                    fontSize: 18,
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 4,
+                  ),
+                  decoration: AppDecorations.pill(color: AppColors.accent),
+                  child: Text(
+                    '${game.turn.points} ${game.turn.points == 1 ? 'punto' : 'punti'}',
+                    key: const Key('sheetPoints'),
+                    style: AppTextStyles.chip.copyWith(fontSize: 16),
                   ),
                 ),
               ],
             ),
           ),
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: AppSizes.padding),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSizes.padding,
+              4,
+              AppSizes.padding,
+              0,
+            ),
             child: Text(
               'Tocco sbagliato? Tocca OK o ERRORE per correggerlo.',
-              style: TextStyle(fontSize: 16, color: AppColors.muted),
+              style: AppTextStyles.caption,
             ),
           ),
           const SizedBox(height: 8),
           Expanded(
             child: words.isEmpty
-                ? const Center(
+                ? Center(
                     child: Text(
                       'Nessuna parola in questo turno.',
                       style: AppTextStyles.body,
@@ -96,7 +100,7 @@ class TurnWordsSheet extends ConsumerWidget {
                       vertical: 8,
                     ),
                     itemCount: words.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 8),
+                    separatorBuilder: (_, _) => const SizedBox(height: 12),
                     itemBuilder: (context, index) => _WordRow(
                       key: Key('wordRow$index'),
                       word: words[index],
@@ -116,22 +120,19 @@ class TurnWordsSheet extends ConsumerWidget {
                 '${team.timeAdjustmentSeconds})',
                 key: const Key('sheetTimeAdjustment'),
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 16, color: AppColors.accent),
+                style: AppTextStyles.caption.copyWith(
+                  color: AppColors.accentText,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
           Padding(
             padding: const EdgeInsets.all(AppSizes.padding),
-            child: SizedBox(
-              width: double.infinity,
-              height: 56,
-              child: FilledButton(
-                key: const Key('closeWordsSheet'),
-                onPressed: () => Navigator.of(context).pop(),
-                child: const Text(
-                  'FATTO',
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
-                ),
-              ),
+            child: BigButton(
+              key: const Key('closeWordsSheet'),
+              label: 'FATTO',
+              height: 64,
+              onPressed: () => Navigator.of(context).pop(),
             ),
           ),
         ],
@@ -150,9 +151,10 @@ class _WordRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 10, 10, 10),
-      decoration: BoxDecoration(
+      decoration: AppDecorations.panel(
         color: AppColors.background,
-        borderRadius: BorderRadius.circular(AppSizes.radius / 2),
+        borderWidth: 2,
+        radius: 16,
       ),
       child: Row(
         children: [
@@ -164,11 +166,7 @@ class _WordRow extends StatelessWidget {
                   word.card.word.toUpperCase(),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.onBackground,
-                  ),
+                  style: AppTextStyles.rowTitle,
                 ),
                 Text(
                   [
@@ -176,10 +174,9 @@ class _WordRow extends StatelessWidget {
                         '${word.card.wordLimit == 1 ? 'parola' : 'parole'}',
                     if (word.isCorrected) 'corretta',
                   ].join(' · '),
-                  style: TextStyle(
-                    fontSize: 14,
+                  style: AppTextStyles.small.copyWith(
                     color: word.isCorrected
-                        ? AppColors.accent
+                        ? AppColors.accentText
                         : AppColors.muted,
                   ),
                 ),
@@ -206,56 +203,58 @@ class _OutcomeChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (label, color, icon) = switch (outcome) {
-      WordOutcome.correct => ('OK', AppColors.correct, Icons.check_rounded),
+      WordOutcome.correct => ('OK', AppColors.success, Icons.check_rounded),
       WordOutcome.error => ('ERRORE', AppColors.error, Icons.close_rounded),
       WordOutcome.unfinished => (
         'NON CONCLUSA',
-        AppColors.surface,
+        AppColors.surfaceMuted,
         Icons.timer_off_outlined,
       ),
     };
     final editable = onTap != null;
-    return Material(
-      color: color,
-      borderRadius: BorderRadius.circular(AppSizes.radius),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(AppSizes.radius),
+    final foreground = editable ? AppColors.ink : AppColors.muted;
+    return Semantics(
+      button: editable,
+      child: GestureDetector(
         onTap: onTap,
-        child: Container(
+        child: AnimatedContainer(
+          duration: AppMotion.medium,
+          curve: AppMotion.ease,
           // Larghezza fissa: OK ed ERRORE allineati in colonna.
           width: 150,
           constraints: const BoxConstraints(minHeight: 48),
-          padding: const EdgeInsets.symmetric(horizontal: 14),
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          decoration:
+              AppDecorations.pill(
+                color: color,
+                borderColor: editable ? AppColors.ink : AppColors.muted,
+              ).copyWith(
+                boxShadow: [
+                  if (editable)
+                    const BoxShadow(color: AppColors.ink, offset: Offset(0, 3)),
+                ],
+              ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(
-                icon,
-                size: 20,
-                color: editable ? Colors.white : AppColors.muted,
-              ),
+              Icon(icon, size: 20, color: foreground),
               const SizedBox(width: 6),
               Flexible(
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Text(
                     label,
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: 1,
-                      color: editable ? Colors.white : AppColors.muted,
-                    ),
+                    style: AppTextStyles.chip.copyWith(color: foreground),
                   ),
                 ),
               ),
               if (editable) ...[
                 const SizedBox(width: 4),
-                const Icon(
+                Icon(
                   Icons.swap_horiz_rounded,
                   size: 18,
-                  color: Colors.white70,
+                  color: AppColors.ink.withValues(alpha: 0.6),
                 ),
               ],
             ],

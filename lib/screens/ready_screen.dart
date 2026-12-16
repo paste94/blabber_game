@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/game_controller.dart';
 import '../theme/app_theme.dart';
 import '../widgets/big_button.dart';
+import '../widgets/info_pill.dart';
 import '../widgets/scoreboard.dart';
 
 /// Schermata di passaggio: indica la squadra di turno e avvia il turno.
@@ -14,7 +15,7 @@ class ReadyScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final game = ref.watch(gameControllerProvider);
     final team = game.activeTeam;
-    final color = AppColors.team(team.id);
+    final colors = AppColors.teamColors(team.id);
 
     return Scaffold(
       body: SafeArea(
@@ -29,51 +30,76 @@ class ReadyScreen extends ConsumerWidget {
               ),
               if (game.isTiebreak) ...[
                 const SizedBox(height: AppSizes.gap),
-                const Text(
-                  'GIRO SUPPLEMENTARE',
-                  style: TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w900,
-                    color: AppColors.accent,
-                    letterSpacing: 2,
-                  ),
+                const InfoPill(
+                  icon: Icons.bolt_rounded,
+                  label: 'GIRO SUPPLEMENTARE',
+                  color: AppColors.accent,
                 ),
               ],
               const Spacer(),
-              const Text('Tocca a', style: AppTextStyles.body),
-              const SizedBox(height: 8),
-              Text(
-                team.name,
-                textAlign: TextAlign.center,
-                style: AppTextStyles.title.copyWith(
-                  color: color,
-                  letterSpacing: 0,
+              // La squadra di turno su una "carta" nel suo colore.
+              Transform.rotate(
+                angle: -0.02,
+                child: Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.fromLTRB(24, 24, 24, 28),
+                  decoration: AppDecorations.panel(color: colors.soft),
+                  child: Column(
+                    children: [
+                      Text('TOCCA A', style: AppTextStyles.label),
+                      const SizedBox(height: 8),
+                      Text(
+                        team.name,
+                        textAlign: TextAlign.center,
+                        style: AppTextStyles.title.copyWith(
+                          color: colors.strong,
+                          letterSpacing: 0,
+                          fontSize: 48,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-              const SizedBox(height: AppSizes.gap),
-              const Text(
-                'Passa il telefono al Blabber!',
-                textAlign: TextAlign.center,
-                style: AppTextStyles.heading,
+              const SizedBox(height: AppSizes.padding),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(
+                    Icons.phone_android_rounded,
+                    color: AppColors.muted,
+                  ),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      'Passa il telefono al Blabber!',
+                      textAlign: TextAlign.center,
+                      style: AppTextStyles.rowTitle.copyWith(
+                        color: AppColors.muted,
+                      ),
+                    ),
+                  ),
+                ],
               ),
               // Tempo diverso da 60 s per le correzioni del turno precedente.
               if (team.timeAdjustmentSeconds != 0) ...[
                 const SizedBox(height: AppSizes.gap),
-                Text(
-                  'Questo turno: ${team.nextTurnSeconds} secondi '
-                  '(${team.timeAdjustmentSeconds > 0 ? '+' : ''}'
-                  '${team.timeAdjustmentSeconds} per le correzioni)',
+                InfoPill(
                   key: const Key('turnTimeAdjustment'),
-                  textAlign: TextAlign.center,
-                  style: AppTextStyles.body.copyWith(color: AppColors.accent),
+                  icon: Icons.timer_rounded,
+                  label:
+                      'Questo turno: ${team.nextTurnSeconds} secondi '
+                      '(${team.timeAdjustmentSeconds > 0 ? '+' : ''}'
+                      '${team.timeAdjustmentSeconds} per le correzioni)',
                 ),
               ],
               const Spacer(),
               BigButton(
                 key: const Key('goButton'),
                 label: 'VAI!',
-                color: color,
-                foreground: Colors.white,
+                icon: Icons.play_arrow_rounded,
+                color: colors.base,
+                foreground: colors.on,
                 height: AppSizes.actionButtonHeight,
                 onPressed: ref.read(gameControllerProvider.notifier).startTurn,
               ),

@@ -3,8 +3,8 @@ import 'package:flutter/material.dart';
 import '../models/turn_state.dart';
 import '../theme/app_theme.dart';
 
-/// Flash a tutto schermo: verde su "OK!", rosso su "ERRORE".
-/// Parte ogni volta che [count] cambia.
+/// Flash a tutto schermo, morbido: verde su "OK!", rosso su "ERRORE".
+/// Sale in fretta e sfuma con calma. Parte ogni volta che [count] cambia.
 class FeedbackFlash extends StatefulWidget {
   const FeedbackFlash({
     super.key,
@@ -23,9 +23,13 @@ class FeedbackFlash extends StatefulWidget {
 
 class _FeedbackFlashState extends State<FeedbackFlash>
     with SingleTickerProviderStateMixin {
+  static const _peakOpacity = 0.3;
+  static const _rise = Interval(0, 0.15, curve: Curves.easeOut);
+  static const _fall = Interval(0.15, 1, curve: AppMotion.ease);
+
   late final AnimationController _controller = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 450),
+    duration: AppMotion.flash,
   );
 
   @override
@@ -47,7 +51,7 @@ class _FeedbackFlashState extends State<FeedbackFlash>
   Widget build(BuildContext context) {
     final color = widget.feedback == TurnFeedback.penalty
         ? AppColors.error
-        : AppColors.correct;
+        : AppColors.success;
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -56,10 +60,13 @@ class _FeedbackFlashState extends State<FeedbackFlash>
           child: AnimatedBuilder(
             animation: _controller,
             builder: (context, _) {
-              final opacity = _controller.isAnimating
-                  ? (1 - _controller.value) * 0.4
+              final t = _controller.value;
+              final intensity = _controller.isAnimating
+                  ? _rise.transform(t) * (1 - _fall.transform(t))
                   : 0.0;
-              return ColoredBox(color: color.withValues(alpha: opacity));
+              return ColoredBox(
+                color: color.withValues(alpha: intensity * _peakOpacity),
+              );
             },
           ),
         ),

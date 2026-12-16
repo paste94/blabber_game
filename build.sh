@@ -1,0 +1,2 @@
+flutter build apk --release 2>&1 | tail -6
+mkdir -p dist && cp build/app/outputs/flutter-apk/app-release.apk dist/blabber-1.0.0.apk && ls -lh dist/ && grep -n "^/dist\|^dist" .gitignore || echo "dist non in .gitignore"

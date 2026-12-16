@@ -58,3 +58,6 @@ key.properties
 __pycache__/
 .venv/
 venv/
+
+# APK copiati per installazione manuale
+/dist/
